@@ -1,11 +1,11 @@
-# What does a random mutation split measure? 
+# What does a random mutation split measure?
 ### A reproduction study of Graphinity · Harshavardhan
 
 Graphinity predicts how a single amino acid substitution changes antibody–antigen binding free energy (ΔΔG). I studied a practical question about its evaluation. If a test mutation comes from a familiar complex, or its reverse appears in another fold, how much does its prediction tell us about an unfamiliar antibody?
 
 I recovered the published experimental predictions’ pooled Pearson correlation of **0.870** under a random mutation split. With the same data treatment and identical antibody binding-loop sequences grouped together, the correlation fell to **0.152**. I then implemented a smaller Siamese equivariant graph neural network in PyTorch and trained it on four antibody–lysozyme complexes. A regression using one structural feature had lower mean absolute error in five of the six split-and-seed comparisons.
 
-[Read the five-page report (PDF)](graphinity-reproduction-study/output/pdf/reproduction.pdf) · [Reproduce the analyses](docs/reproduction.md) · [Original Graphinity paper](https://doi.org/10.1038/s43588-025-00823-8)
+[Read the five-page report (PDF)](output/pdf/reproduction.pdf) · [Reproduce the analyses](docs/reproduction.md) · [Original Graphinity paper](https://doi.org/10.1038/s43588-025-00823-8)
 
 ## Following one measurement through the split
 
