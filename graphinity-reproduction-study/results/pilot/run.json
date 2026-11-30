@@ -1,0 +1,15 @@
+{
+  "device": "cpu",
+  "epochs": 30,
+  "width": 32,
+  "layers": 2,
+  "seeds": [
+    11,
+    29,
+    47
+  ],
+  "out": "pilot",
+  "torch": "2.5.1",
+  "cuda": null,
+  "device_name": "CPU"
+}

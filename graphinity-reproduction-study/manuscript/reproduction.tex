@@ -1,0 +1,142 @@
+\documentclass[10pt,journal,letterpaper]{IEEEtran}
+\usepackage{amsmath,graphicx,booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\ddg}{\ensuremath{\Delta\Delta G}}
+\newcommand{\unit}{\ensuremath{\mathrm{kcal\,mol}^{-1}}}
+\newcommand{\fig}[2]{\begin{figure}[!ht]\centering\includegraphics[width=0.97\columnwidth]{#1}\caption{#2}\end{figure}}
+\title{What Does a Random Mutation Split Measure?\\A Reproduction Study of Graphinity}
+\author{Harshavardhan}
+\markboth{Reproduction study \textbar\ Antibody--antigen binding energetics}{Harshavardhan \textbar\ A reproduction study of Graphinity}
+\begin{document}
+\maketitle
+\begin{abstract}
+A held-out mutation can carry the same binding measurement as a hypothetical reverse mutation assigned to a different fold. I examined this dependency in Graphinity, a geometric neural network for antibody--antigen binding. I matched all 160 released experimental test files to their fold assignments and recovered the reported random-split Pearson correlation of 0.87. In that setting, 602 of 645 forward observations had a reverse in a different fold. The correlation was 0.883 on these 602 observations and 0.544 on the other 43. Grouping identical antibody binding-loop sequences kept all reciprocal pairs together and reduced the pooled correlation to 0.152. I also recovered a correlation of 0.893 on 942,723 synthetic observations. In an independent experiment on 57 measured lysozyme substitutions, a contact-count regression had lower absolute error than the small Siamese network in five of six GPU evaluations. These results delimit the predictive claim supported by each split.
+\end{abstract}
+\begin{IEEEkeywords}
+Antibody--antigen binding, equivariant graph neural networks, cross-validation, reproducibility.
+\end{IEEEkeywords}
+\section{Problem and scope}
+For a dissociation constant $K_d$, a smaller value indicates tighter binding. At temperature $T$, the standard binding free energy is $RT\log(K_d/C^\circ)$, where $C^\circ$ is the standard concentration. Graphinity uses $\ddg=\Delta G_{\mathrm{WT}}-\Delta G_{\mathrm{mut}}$. A positive target therefore means tighter binding by the mutant. The released experimental labels already use this convention.
+
+Hummer \emph{et al.} asked whether existing measurements could support prediction for an unfamiliar antibody--antigen complex \cite{hummer}. A single crystal structure can contribute dozens of substitutions. Drawing mutations at random allows a model to encounter a familiar complex at test time. A more demanding experiment assigns related antibodies to the same fold. These designs answer different scientific questions even when their test sets cover the same measured mutations.
+
+For the experimental benchmark and the large synthetic study, I recalculated scores from the authors' held-out predictions. For four lysozyme complexes I built paired graphs and trained a smaller network from independent code. The architectural specification came from the article and the equivariant graph network formulation \cite{hummer,egnn}. The inputs for the reanalysis were data tables, fold assignments and structural coordinates. I did not consult the authors' implementation or notebooks.
+\section{From a measurement to two graphs}
+Figure~1a of the original article starts with a wild-type structure and a model of the mutant \cite{hummer}. For each structure, atoms from the mutated chain within 4~\AA\ of any atom of the mutated residue form the first neighborhood. Atoms of the other binding partner within 4~\AA\ of this neighborhood form the second. Centering a single sphere on the residue's alpha carbon could omit an atom that contacts the far end of a side chain. Pairs of selected heavy atoms separated by less than 4~\AA\ define edges. Each edge records whether it crosses the binding interface.
+\fig{graph_pair}{Paired graphs independently constructed for one measured substitution in the 1DQJ lysozyme complex. The pilot retains the backbone and truncates the side chain to alanine. Orange edges cross the binding interface. Each view is centered independently.}
+
+The published encoder uses LibMolGrid atom types and three equivariant graph convolutions of width 128. Both arms share weights. A layer exchanges feature messages along edges using scalar features and interatomic distances. A coordinate update along the line joining two atoms rotates with the structure. A rigid rotation or translation thus preserves the scalar output. Global maximum pooling yields one vector per structure. A linear map acts on their difference, wild type minus mutant. This operation accommodates a change in the number of atoms.
+
+The authors minimized mean squared error with Adam, a learning rate of $10^{-3}$, weight decay $10^{-16}$, batch size 32 and edge dropout of 0.2. Validation Pearson correlation determined the checkpoint. Experimental runs lasted 500 epochs and the full FoldX runs lasted ten. The authors reported about one hour per experimental fold on an RTX 6000 with four CPU cores \cite{hummer}.
+\section{What the experimental test files establish}
+The Graphinity release of AB-Bind contains 645 single-substitution observations covering 29 complex identifiers, including homology models \cite{abbind,hummer}. The paper flags three duplicated mutations with differing labels, five non-antibody complexes and 27 non-binders assigned a value of $-8$~\unit. This assigned tail affects covariance and absolute error. I retained it whenever the published split specified its inclusion.
+
+The authors crossed two choices (inclusion of hypothetical reverses and of non-binders) with four partitions. For the sequence-based partitions, they numbered antibody sequences using IMGT, concatenated the complementarity-determining regions (CDRs), grouped by length and clustered at the specified identity threshold. Non-antibody complexes received separate clusters. The 100\% cutoff can group distinct structures whose antibody CDRs are identical. The 90\% and 70\% cutoffs also group some less closely related antibodies.
+
+I matched the multiset of test observations in every fold by mutation identifier and signed label. Four decimal places accommodated storage of labels as 32-bit floats. Including the fold in the key detects discrepancies invisible in the total row count. All 160 files matched. Each setting contained 645 forward observations with non-binders or 618 without them. All released test predictions were for the forward direction.
+\fig{random_predictions}{Released out-of-fold predictions reconstructed for the headline random-split experiment. The 27 points at a reference value of $-8$ represent non-binders. The diagonal denotes perfect agreement.}
+\fig{cutoffs}{Experimental component of the original Figure~2b, recomputed by pooling held-out predictions. NB denotes assigned non-binders. Each line uses the released assignments for that condition.}
+
+\subsection{Pooling and fold variation}
+In the condition represented by the original Figure~2a, the pooled correlation was 0.8696. The unweighted mean across folds was 0.8569, with a sample standard deviation of 0.0972. At the 100\% CDR cutoff the corresponding quantities were 0.1520 and $0.2635\pm0.2537$. One grouped fold had 111 observations and $r=-0.181$. Another had 40 and $r=0.691$. The pooled score depends on differences in means and scales both within and between folds. It cannot in general be obtained by averaging ten correlations.
+
+Table~\ref{tab:exp} gives the pooled results. I calculated $1-r_{100}/r_{\mathrm{random}}$ for each data treatment and averaged the four decreases. This gives 65.8\%. The paper reports a mean decrease of 63\%. Applying the same calculation to the unweighted fold means gives 60.0\%. The headline correlation reproduces at the reported precision. The precise averaging convention behind the percentage remains unresolved.
+\begin{table}[!ht]\caption{Pooled experimental test correlations. Each row uses the same forward observations across partitions.}\label{tab:exp}\centering\small
+\begin{tabular}{llrrrr}\toprule
+Reverse & Non-binders & Random & 100\% & 90\% & 70\%\\\midrule
+No & Excluded & .525 & .271 & .291 & .216\\
+No & Included & .382 & .133 & $-.017$ & .040\\
+Yes & Excluded & .877 & .289 & .306 & .242\\
+Yes & Included & .870 & .152 & .075 & .037\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=0.91\textwidth]{synthetic}
+\caption{Recalculations from synthetic test predictions. A uses a fixed test set of 94,126 mutations. B and C perturb labels used for training and validation. D compares minimum- and maximum-diversity designs on 10,000 held-out mutations.}\label{fig:syn}
+\end{figure*}
+\subsection{Where the reciprocal measurement falls}
+For a forward observation with label $y$, the authors modeled the reverse change and assigned it $-y$. I identified a pair by requiring the same complex and site, interchanged endpoint residues and opposite labels. This preserved duplicate measurements with differing labels. In the augmented random split with non-binders, 602 forward observations (93.3\%) had their reverse assigned to another fold. In all three clustered splits this count was zero.
+\begin{table}[!ht]\caption{Reciprocal-pair audit of random-split test predictions. MAE is in \unit. The two rows in each cohort refer to subsets of the same experiment.}\label{tab:pairs}\centering\small
+\begin{tabular}{llrrr}\toprule
+Non-binders & Reverse location & $n$ & $r$ & MAE\\\midrule
+Included & Outside test fold & 602 & .883 & .595\\
+Included & In test fold & 43 & .544 & .930\\
+Excluded & Outside test fold & 556 & .924 & .358\\
+Excluded & In test fold & 62 & .441 & .945\\\bottomrule
+\end{tabular}\end{table}
+
+A reverse outside the test fold can convey the same measurement to fitting or checkpoint selection. The files establish its fold membership. They do not distinguish which of these two roles it had in a given model. The difference in Table~\ref{tab:pairs} is consistent with reuse of reciprocal information. The strata also differ in composition and size. A causal estimate would require retraining with each pair kept together while otherwise preserving the random design. Assigning measurements to folds before generating reverses would permit this comparison.
+\section{Volume, diversity and the source of the labels}
+Figure~1b in the article describes a separate experiment. Substitutions at interfaces in solved complexes provide far more examples than could readily be measured individually. FoldX and Rosetta Flex ddG supply computed energies. Figure~1c illustrates how different substitutions at a single position can produce different affinities. Correlation against a computed target measures agreement with that energy model. Evidence for transfer to laboratory measurements must come from experiments.
+
+I read the publisher's source archives for Figures~2--4 \cite{hummer}. For the 90\% CDR split of the FoldX dataset, the ten held-out partitions contain 942,723 observations. I recovered a pooled correlation of 0.8927, MAE of 0.817~\unit\ and a standard deviation ratio of 0.997. The ratio is the smaller of the target and predicted standard deviations divided by the larger. A value near one indicates agreement in spread. It supplies no guarantee about the accuracy of an individual prediction.
+\fig{synthetic_density}{All 942,723 held-out FoldX cases, plotted as counts on a logarithmic color scale. The dashed line indicates equality. Sparse points far from the origin can contribute substantially to Pearson correlation.}
+\fig{histogram}{FoldX targets and predictions in the central interval used in the paper's Figure~2d. Bin width is 0.2~\unit. All observations, including those outside the visible interval, enter the reported statistics.}
+
+
+At 580 training and validation observations, $r=0.252$ and the spread ratio was 0.253. At 90,000, $r$ reached 0.861 while the ratio was still 0.783. At 450,000 the values rose to 0.897 and 0.962. A learning curve estimates data demand under the particular label generator, architecture and test distribution. It does not establish a universal minimum number of experimental measurements.
+
+Minimizing the diversity of substitution types reduced the spread ratio from 0.894 to 0.360 on a common test set. Minimizing antibody sequence diversity reduced it from 0.901 to 0.694. Changing the distribution of mutated positions had a smaller effect, from 0.891 to 0.834. With 60\% of development labels shuffled, $r$ remained 0.858 while the spread ratio fell to 0.413. With Gaussian label noise of scale 5~\unit, the values were 0.877 and 0.825. Multiplying predictions by a small positive constant leaves correlation unchanged. This explains how high correlation can coexist with compression of predicted effects.
+
+Other comparisons in the supplement qualify the interpretation. The authors report $r=0.70$ on 20,829 Rosetta Flex ddG cases and $r=0.88$ on matched FoldX cases. Their cleaner SKEMPI-derived benchmark comprises 608 measurements from 44 complexes and also shows sensitivity to the split. A separate trastuzumab experiment predicts a binary binding label for one antigen. Its reported ROC AUC of 0.90 answers a different question from continuous regression on unfamiliar complexes. These supplementary findings are literature values.
+
+\section{Independent training on lysozyme complexes}
+\subsection{Cohort and structural approximation}
+I chose four AB-Bind co-crystal structures with lysozyme as the antigen. An alanine substitution permits a tractable structural approximation. For most amino acids it can be constructed by retaining the backbone and beta carbon and removing the rest of the side chain. The neighboring coordinates stay fixed. Glycine lacks a beta carbon, so I excluded one measured glycine-to-alanine example. I also excluded assigned non-binders and hypothetical reverses. The cohort contains 21 observations from 1DQJ, 20 from 1VFB, 13 from 3HFM and three from 1MLC. Both sides of the interface contribute measured substitutions.
+
+I selected each graph neighborhood independently, retaining heavy atoms from standard atom records with blank or A alternate locations. Node types identify C, N, O, S or other elements. The original used richer chemical typing and FoldX-repaired structures with modeled mutants. These differences can affect edge membership and chemical specificity.
+\subsection{Network and evaluation}
+I used two equivariant convolutions of width 32 with a learned embedding for atom type. Directed edges receive messages from two node embeddings, their squared distance and the partner indicator. Nodes sum incoming feature messages and receive a learned residual update. Coordinates receive the mean of incoming displacement vectors multiplied by learned scalar weights with a hyperbolic tangent output. Both arms share the encoder. The readout uses global maximum pooling, WT minus mutant subtraction and an affine output.
+
+I retained the published forward-only fold IDs. Under random assignment all ten folds retained observations. Under the 100\% identity split only four did, each containing one complex. For a test fold I used the next nonempty fold in increasing cyclic order for validation and fitted on the remainder. Thus, in the grouped experiment, two complexes supplied training data, one supplied validation and one supplied test. The original test-fold identities survive this restriction, but the original 80/10/10 proportions change. One validation fold contains just three observations.
+
+Training used 30 epochs, at most 32 pairs per batch, edge dropout of 0.2, mean squared error, Adam at $10^{-3}$ and weight decay $10^{-16}$. I used the first checkpoint with the highest finite validation correlation and retained all three seeds (11, 29 and 47). Each execution required 42 fits. I repeated the schedule on a 32 GB Tesla V100-SXM3 with PyTorch 2.5.1 and CUDA 11.8. Table~\ref{tab:pilot} reports all three GPU seeds.
+\begin{table}[!ht]\caption{V100 runs and controls on the same 57 test observations. Entries are pooled $r$ and MAE in \unit. Released Graphinity had additional training data.}\label{tab:pilot}\centering\small
+\begin{tabular}{lrrrr}\toprule
+&\multicolumn{2}{c}{Random}&\multicolumn{2}{c}{100\% CDR}\\
+Model & $r$ & MAE & $r$ & MAE\\\midrule
+Small EGNN, seed 11 & 0.009 & 1.941 & -0.048 & 1.906\\
+Small EGNN, seed 29 & -0.033 & 1.984 & -0.009 & 1.893\\
+Small EGNN, seed 47 & -0.004 & 1.972 & 0.336 & 1.576\\
+Training median & $-.111$ & 1.624 & $-.514$ & 1.720\\
+Interface contacts & .312 & 1.560 & .127 & 1.623\\
+Released Graphinity & .455 & 1.386 & .235 & 1.631\\\bottomrule
+\end{tabular}\end{table}
+\subsection{What a single contact feature recovered}
+The training median supplied a control for absolute error. Its pooled correlation can be nonzero because different training folds have different medians. After inspecting the pilot, I added an exploratory control suggested by the paper's contact-count baseline. For each pair of graphs I counted unordered cross-partner edges lost in the mutation. On each training partition I fitted an intercept and a slope by ordinary least squares. The validation and test labels played no role in the fit.
+\fig{pilot}{Absolute error on measured lysozyme substitutions. Circles represent the three V100 runs per split. Diamonds use released predictions matched to the same measurements and test folds.}
+
+The contact regression had lower MAE in all three random-split runs and two of three grouped runs. Grouped seed 47 achieved $r=0.336$ and MAE 1.576~\unit, outperforming the released reference on both measures. Across the three grouped GPU seeds, the mean MAE was 1.792~\unit. Seed 47 alone would therefore give a misleading impression of the typical result. Its grouped MAE of 1.623~\unit\ was close to the released model's 1.631, although its correlation was lower (0.127 versus 0.235). Four complexes, an exploratory baseline and a difference of 0.009~\unit\ cannot establish a predictive advance over Graphinity. The seeds measure sensitivity to initialization on these fixed folds. They are not independent experimental cohorts.
+\section{Conclusions}
+The headline experimental result reproduced numerically. The authors already demonstrated the performance loss when related complexes were held together. The present fold audit identifies a more specific dependency. Nearly all forward examples in the headline setting could be linked to a reciprocal label outside their test fold. Measuring error separately in the two strata makes that dependency inspectable. Its magnitude as a causal contribution remains open.
+
+For the independent network, additional training time alone would leave the number of independent complexes unchanged. A more informative follow-up would hold the cohort and folds fixed while comparing frozen-backbone inputs with repaired structures and chemical atom types. The accompanying code includes a route for that comparison. Publication-scale retraining and a prospective test on new complexes remain outside the completed experiments.
+
+The project includes manifests, predictions, tables and training commands. The data sources are AB-Bind and the Graphinity release \cite{abbind,data,hummer}.
+\appendices
+\section{Reading the reproduction package}
+The data manifest fixes the release revision and records the content hash of each experimental file. The analysis uses the full identifier, including the homology-model prefix where present. Removing this prefix would silently merge different structures. The synthetic source archives have separate SHA-256 digests. Rebuilding the figures does not require downloading the large synthetic mutant coordinate collection.
+
+Each held-out prediction contributes once per setting to the experimental summaries. The per-fold table records sample size, Pearson correlation, mean absolute error, root mean squared error and spread ratio. I compute the latter three as
+\begin{align}
+ \mathrm{MAE}&=n^{-1}\sum_i |y_i-\hat y_i|,\\
+ \mathrm{RMSE}&=\sqrt{n^{-1}\sum_i(y_i-\hat y_i)^2},\\
+ q&=\min(s_y,s_{\hat y})/\max(s_y,s_{\hat y}).
+\end{align}
+For a constant prediction, within-fold Pearson correlation is undefined. Such entries are retained as missing in the individual fold table. The standard deviation of correlations across folds describes variation among those folds. It is not a confidence interval for performance on a new antibody.
+
+\section{Checks on the independent experiment}
+The forward-only pilot has 42--51 training and 2--9 validation observations under the random split. Under the grouped split the corresponding ranges are 23--34 and 3--21. Selecting a checkpoint by correlation on two validation points is particularly unstable. Barring ties, the result is either $+1$ or $-1$. Reporting all seeds and the selected epochs exposes a limitation that a best-seed result would conceal.
+
+I checked that graph edges respected the distance cutoff, that encoding a batch gave the same representation as encoding its members individually, and that applying a rigid rotation and translation preserved the learned scalar representation within numerical tolerance. Two CPU executions gave byte-identical predictions. I checked all 342 V100 predictions against the measurement labels and released test folds. Each split and seed covered the same 57 observations exactly once. Recalculation reproduced all ten pooled rows and all 70 fold-level rows, including the training-median and released-model controls.
+
+The optional FoldX~5 route uses a repaired wild type, a modeled alanine mutant and a specified LibMolGrid index typer. It checks the residue identities before export. The completed V100 pilot used the frozen-backbone approximation. The FoldX preparation remains an optional follow-up.
+
+\begin{thebibliography}{4}
+\bibitem{hummer} A. M. Hummer, C. Schneider, L. Chinery, and C. M. Deane, \emph{Investigating the volume and diversity of data needed for generalizable antibody--antigen $\Delta\Delta G$ prediction}, Nature Computational Science, vol. 5, pp. 635--647, 2025. \href{https://doi.org/10.1038/s43588-025-00823-8}{doi:10.1038/s43588-025-00823-8}.
+\bibitem{abbind} S. Sirin, J. R. Apgar, E. M. Bennett, and A. E. Keating, \emph{AB-Bind: Antibody binding mutational database for computational affinity predictions}, Protein Science, vol. 25, pp. 393--409, 2016. \href{https://github.com/sarahsirin/AB-Bind-Database}{AB-Bind structural data}.
+\bibitem{egnn} V. G. Satorras, E. Hoogeboom, and M. Welling, \emph{E(n) equivariant graph neural networks}, Proc. 38th Int. Conf. Machine Learning, pp. 9323--9332, 2021. \href{https://proceedings.mlr.press/v139/satorras21a.html}{PMLR 139}.
+\bibitem{data} A. M. Hummer \emph{et al.}, \emph{Graphinity data release}, 2025. \href{https://github.com/amhummer/Graphinity/tree/281a72fde123d89bf29a50a73fc787f5d355e1b9/data}{Experimental fold data} and \href{https://doi.org/10.5281/zenodo.15384945}{synthetic data archive}.
+\end{thebibliography}
+\end{document}
