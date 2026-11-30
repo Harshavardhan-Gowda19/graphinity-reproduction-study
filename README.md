@@ -5,7 +5,7 @@ Graphinity predicts how a single amino acid substitution changes antibody–anti
 
 I recovered the published experimental predictions’ pooled Pearson correlation of **0.870** under a random mutation split. With the same data treatment and identical antibody binding-loop sequences grouped together, the correlation fell to **0.152**. I then implemented a smaller Siamese equivariant graph neural network in PyTorch and trained it on four antibody–lysozyme complexes. A regression using one structural feature had lower mean absolute error in five of the six split-and-seed comparisons.
 
-[Read the five-page report (PDF)](output/pdf/reproduction.pdf) · [Reproduce the analyses](docs/reproduction.md) · [Original Graphinity paper](https://doi.org/10.1038/s43588-025-00823-8)
+[Read the five-page report (PDF)](graphinity-reproduction-study/output/pdf/reproduction.pdf) · [Reproduce the analyses](docs/reproduction.md) · [Original Graphinity paper](https://doi.org/10.1038/s43588-025-00823-8)
 
 ## Following one measurement through the split
 
