@@ -1,4 +1,4 @@
-# What does a random mutation split measure?
+# What does a random mutation split measure? 
 ### A reproduction study of Graphinity · Harshavardhan
 
 Graphinity predicts how a single amino acid substitution changes antibody–antigen binding free energy (ΔΔG). I studied a practical question about its evaluation. If a test mutation comes from a familiar complex, or its reverse appears in another fold, how much does its prediction tell us about an unfamiliar antibody?
